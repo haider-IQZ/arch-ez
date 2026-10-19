@@ -131,8 +131,7 @@ sgdisk --zap-all "$DISK"
 # Create partitions
 echo "Creating partitions..."
 sgdisk -n 1:0:+512M -t 1:ef00 -c 1:"EFI" "$DISK"      # EFI partition (512MB)
-sgdisk -n 2:0:+4G -t 2:8200 -c 2:"SWAP" "$DISK"       # SWAP partition (4GB)
-sgdisk -n 3:0:0 -t 3:8300 -c 3:"ROOT" "$DISK"         # ROOT partition (rest)
+sgdisk -n 2:0:0 -t 2:8300 -c 2:"ROOT" "$DISK"         # ROOT partition (rest)
 
 # Reload partition table
 partprobe "$DISK"
@@ -141,24 +140,20 @@ sleep 2
 # Set partition variables
 if [[ "$DISK" == *"nvme"* ]] || [[ "$DISK" == *"mmcblk"* ]]; then
     EFI_PART="${DISK}p1"
-    SWAP_PART="${DISK}p2"
-    ROOT_PART="${DISK}p3"
+    ROOT_PART="${DISK}p2"
 else
     EFI_PART="${DISK}1"
-    SWAP_PART="${DISK}2"
-    ROOT_PART="${DISK}3"
+    ROOT_PART="${DISK}2"
 fi
 
 echo "Partitions created:"
 echo "  EFI:  $EFI_PART (512MB)"
-echo "  SWAP: $SWAP_PART (4GB)"
 echo "  ROOT: $ROOT_PART (remaining)"
 echo ""
 
 # Format partitions
 echo "Formatting partitions..."
 mkfs.fat -F32 "$EFI_PART"
-mkswap "$SWAP_PART"
 
 if [ "$FILESYSTEM" = "btrfs" ]; then
     mkfs.btrfs -f "$ROOT_PART"
@@ -177,13 +172,9 @@ mount "$ROOT_PART" /mnt
 mkdir -p /mnt/boot/efi
 mount "$EFI_PART" /mnt/boot/efi
 
-# Enable swap
-swapon "$SWAP_PART"
-
 echo "✓ Partitions mounted:"
 echo "  $ROOT_PART -> /mnt"
 echo "  $EFI_PART -> /mnt/boot/efi"
-echo "  $SWAP_PART -> swap enabled"
 echo ""
 
 lsblk "$DISK"
@@ -199,27 +190,17 @@ echo "Step 2: Installing Base System"
 echo "======================================"
 echo ""
 
-# Update pacman mirrors for faster downloads
-echo "Optimizing mirror list for faster downloads..."
-if command -v reflector &> /dev/null; then
-    echo "Using reflector to find fastest mirrors..."
-    # Use Germany and Turkey mirrors (best for Iraq)
-    reflector --country Germany,Turkey --latest 10 --protocol https --sort rate --save /etc/pacman.d/mirrorlist 2>/dev/null || \
-    reflector --country Germany --latest 10 --protocol https --sort rate --save /etc/pacman.d/mirrorlist
-    echo "✓ Mirrors optimized with reflector"
-else
-    echo "reflector not found, using default mirrors..."
-fi
-echo ""
-
 # Install base system with all essential packages
+# Download 10 packages at once
+sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
+
 echo "Installing base system (this will take a few minutes)..."
 pacstrap -K /mnt \
     base \
     base-devel \
     linux-firmware \
-    linux-rt \
-    linux-rt-headers \
+    amd-ucode \
+    mkinitcpio \
     grub \
     efibootmgr \
     vim \
@@ -227,9 +208,7 @@ pacstrap -K /mnt \
     networkmanager \
     pipewire \
     pipewire-pulse \
-    nvidia-open-dkms \
-    nvidia-utils \
-    nvidia-settings
+    alacritty
 
 echo "✓ Base system installed"
 echo ""
@@ -288,6 +267,34 @@ echo "Enabling sudo for wheel group..."
 sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
 echo "✓ Sudo enabled"
 
+echo "Setting pacman to 10 parallel downloads..."
+sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
+echo "✓ Parallel downloads set"
+
+echo "Adding CachyOS repos..."
+cd /tmp
+curl -LO https://mirror.cachyos.org/cachyos-repo.tar.xz
+tar xf cachyos-repo.tar.xz
+cd cachyos-repo
+yes | ./cachyos-repo.sh
+cd /
+rm -rf /tmp/cachyos-repo /tmp/cachyos-repo.tar.xz
+echo "✓ CachyOS repos added"
+
+echo "Installing CachyOS kernel + NVIDIA..."
+pacman -S --noconfirm --needed \
+    linux-cachyos-bore-lto \
+    linux-cachyos-bore-lto-headers \
+    linux-cachyos-bore-lto-nvidia-open \
+    nvidia-utils \
+    nvidia-settings
+echo "✓ Kernel installed"
+
+echo "Installing CachyOS settings (zram, tweaks)..."
+pacman -S --noconfirm --needed cachyos-settings
+systemctl enable ananicy-cpp
+echo "✓ CachyOS settings installed"
+
 echo "Installing GRUB bootloader..."
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=GRUB
 echo "✓ GRUB installed"
@@ -299,10 +306,6 @@ echo "✓ GRUB configured"
 echo "Enabling NetworkManager..."
 systemctl enable NetworkManager
 echo "✓ NetworkManager enabled"
-
-echo "Enabling pipewire..."
-systemctl --user enable pipewire pipewire-pulse
-echo "✓ Pipewire enabled"
 
 echo "Configuration complete!"
 CHROOT_EOF

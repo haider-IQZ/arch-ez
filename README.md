@@ -13,13 +13,13 @@ This is my personal automated Arch Linux installer. It's configured for my speci
 
 ## What It Does
 
-- **Auto-partitioning:** 512MB EFI + 4GB SWAP + rest for ROOT
+- **Auto-partitioning:** 512MB EFI + rest for ROOT (swap is zram via cachyos-settings)
 - **Filesystem:** Choice of ext4 or btrfs
-- **Kernel:** linux-rt (real-time kernel for gaming)
+- **Kernel:** linux-cachyos-bore-lto (from CachyOS v3 repos)
 - **Bootloader:** GRUB (UEFI)
 - **Audio:** Pipewire
 - **Network:** NetworkManager
-- **GPU:** NVIDIA drivers (nvidia-open-dkms) pre-installed
+- **GPU:** NVIDIA drivers (linux-cachyos-bore-lto-nvidia-open) pre-installed
 - **Timezone:** Asia/Baghdad (hardcoded)
 - **Locale:** en_US.UTF-8 (hardcoded)
 
@@ -54,17 +54,19 @@ Then it installs everything automatically.
 
 **Base System:**
 - base, base-devel
-- linux-rt, linux-rt-headers
-- linux-firmware
+- linux-cachyos-bore-lto, linux-cachyos-bore-lto-headers (CachyOS repo)
+- linux-firmware, amd-ucode
+- cachyos-settings (zram, tweaks)
 - grub, efibootmgr
-- vim
+- vim, git
+- alacritty
 - networkmanager
 
 **Audio:**
 - pipewire, pipewire-pulse
 
 **NVIDIA:**
-- nvidia-open-dkms
+- linux-cachyos-bore-lto-nvidia-open
 - nvidia-utils
 - nvidia-settings
 
