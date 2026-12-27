@@ -18,8 +18,8 @@ machine=${machine:-arch}
 }
 
 if [[ ${1:-} == --resume ]]; then
-    # Only resume after formatting, before pacstrap. Never repartition here.
-    disk=${2:?Usage: bash i --resume /dev/vda}
+    disk=${2:?Missing disk}
+    action=resume
 else
     mapfile -t disks < <(lsblk -dnpo NAME,SIZE,MODEL,SERIAL -Q 'TYPE=="disk" && !RO && NAME !~ "zram"')
     PS3='Disk number: '
@@ -29,8 +29,28 @@ else
         break
     done
 
-    read -rp "Erase ALL data on $disk and install Arch? [y/N] " confirm
-    [[ ${confirm,,} =~ ^y(es)?$ ]] || exit 0
+    # GPT labels survive even when filesystem autodetection failed.
+    if [[ $(lsblk -nr -o PARTLABEL -Q 'TYPE=="part"' "$disk") == $'EFI\nswap\nroot' ]]; then
+        read -rp "Found arch-ez on $disk. Continue without formatting? [y/N, or type erase to wipe] " confirm
+        case ${confirm,,} in
+            y|yes) action=resume ;;
+            erase) action=erase ;;
+            *) exit 0 ;;
+        esac
+    else
+        read -rp "Erase ALL data on $disk and install Arch? [y/N] " confirm
+        [[ ${confirm,,} =~ ^y(es)?$ ]] || exit 0
+        action=erase
+    fi
+fi
+
+prefix=$disk
+[[ $disk != *[0-9] ]] || prefix+=p
+efi=${prefix}1
+swap=${prefix}2
+root=${prefix}3
+
+if [[ $action == erase ]]; then
     if ! lsblk -nrpo TYPE,MOUNTPOINTS "$disk" | awk 'NF != 1 || $1 !~ /^(disk|part)$/ {exit 1}' || mountpoint -q /mnt; then
         echo "$disk or /mnt is in use. Nothing erased."
         exit 1
@@ -44,14 +64,6 @@ size=4GiB, type=S, name="swap"
 type=L, name="root"
 GPT
     udevadm settle
-fi
-
-prefix=$disk
-[[ $disk != *[0-9] ]] || prefix+=p
-efi=${prefix}1
-swap=${prefix}2
-root=${prefix}3
-if [[ ${1:-} != --resume ]]; then
     mkfs.fat -F 32 "$efi"
     mkswap "$swap"
     mkfs.xfs -f "$root"
@@ -64,7 +76,7 @@ if mountpoint -q /mnt; then
 else
     mount -t xfs "$root" /mnt
 fi
-if [[ ${1:-} == --resume ]] && [[ -e /mnt/etc || $(blkid -p -s TYPE -o value "$swap") != swap ]]; then
+if [[ $action == resume ]] && [[ -n $(ls -A /mnt) || $(blkid -p -s TYPE -o value "$swap") != swap ]]; then
     echo 'Expected a freshly formatted arch-ez disk. Stopping before pacstrap.'
     exit 1
 fi

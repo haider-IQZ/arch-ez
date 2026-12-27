@@ -24,7 +24,7 @@ curl -fO https://haider-iqz.github.io/arch-ez/i && bash i
 
 Enter your username, password and hostname (Enter for `arch`). Pick a disk by number. Confirm with `y` to erase it, or press Enter to cancel.
 
-If an older installer failed mounting `/mnt` **after formatting but before `pacstrap`**, download the current script and use `bash i --resume /dev/vda` (replace `/dev/vda` with your target disk). This skips partitioning and formatting. Don't use it on an existing installation.
+If the installer stopped after formatting but before `pacstrap`, run the same command and pick the same disk. Answer `y` only when it says **Continue without formatting?** If it says **Erase ALL data**, press Enter to cancel.
 
 ## First boot
 
