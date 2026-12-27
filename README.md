@@ -1,90 +1,48 @@
 # arch-ez
 
-**Personal Arch Linux installer script - Use at your own risk!**
+My personal Arch Linux installer for a UEFI PC with an NVIDIA GPU. It uses the stock Arch `linux` kernel and matching `nvidia-open` modules, not the previous CachyOS kernel or zram setup.
 
-This is my personal automated Arch Linux installer. It's configured for my specific setup and preferences. **This might not work for you** - it's designed for my workflow.
+**This erases the entire selected disk, including Windows, recovery partitions and any existing home directory.** Back up first. This is not a dual-boot installer.
 
-## ⚠️ Warning
+## Disk layout
 
-- This script will **ERASE ALL DATA** on the selected disk
-- It's configured with **my personal preferences** (timezone, locale, etc.)
-- **Not guaranteed to work** on all systems
-- Use at your own risk!
+| GPT partition | Size | Format | Use |
+| --- | --- | --- | --- |
+| 1 | 4 GiB | FAT32 | EFI system partition mounted at `/boot` |
+| 2 | 4 GiB | Linux swap | Activated on boot via `/etc/fstab` |
+| 3 | All remaining space | XFS | `/`, including `/home` |
 
-## What It Does
+## Install
 
-- **Auto-partitioning:** 512MB EFI + rest for ROOT (swap is zram via cachyos-settings)
-- **Filesystem:** Choice of ext4 or btrfs
-- **Kernel:** linux-cachyos-bore-lto (from CachyOS v3 repos)
-- **Bootloader:** GRUB (UEFI)
-- **Audio:** Pipewire
-- **Network:** NetworkManager
-- **GPU:** NVIDIA drivers (linux-cachyos-bore-lto-nvidia-open) pre-installed
-- **Timezone:** Asia/Baghdad (hardcoded)
-- **Locale:** en_US.UTF-8 (hardcoded)
+Boot a current **x86_64 Arch Linux ISO in UEFI mode** with Secure Boot disabled. You'll need internet access, a disk of at least 20 GiB, and an NVIDIA GPU supported by `nvidia-open` (Turing or newer).
 
-## Requirements
-
-- UEFI system (no BIOS support)
-- Internet connection
-- Booted from Arch Linux ISO
-
-## Usage
-
-**Boot Arch ISO, then:**
+From the ISO's root shell:
 
 ```bash
-# Get the script
-curl -O https://raw.githubusercontent.com/haider-IQZ/arch-ez/main/install.sh
-
-# Run it
-sudo bash install.sh
+curl -fLO https://raw.githubusercontent.com/haider-IQZ/arch-ez/main/install.sh
+less install.sh
+bash install.sh
 ```
 
-**The script will ask for:**
-1. Username
-2. Password
-3. Hostname (machine name)
-4. Disk to install on
-5. Filesystem (ext4 or btrfs)
+Enter a username, password and hostname. Check the disk model, serial number and size before entering the **whole device path** (e.g. `/dev/nvme0n1`, not `/dev/nvme0n1p1`). The installer refuses disks with mounted partitions or active swap and stops if `/mnt` is in use. It asks you to type `ERASE` followed by the exact disk path before partitioning.
 
-Then it installs everything automatically.
+## First boot
 
-## What Gets Installed
+Remove the ISO, boot from the installed disk, and sign in at the text console as your new user. Use `sudo` for administration; direct root login is locked. Run:
 
-**Base System:**
-- base, base-devel
-- linux-cachyos-bore-lto, linux-cachyos-bore-lto-headers (CachyOS repo)
-- linux-firmware, amd-ucode
-- cachyos-settings (zram, tweaks)
-- grub, efibootmgr
-- vim, git
-- alacritty
-- networkmanager
+```bash
+start-hyprland
+```
 
-**Audio:**
-- pipewire, pipewire-pulse
+There is no graphical login manager. With Hyprland's default bindings, **Super + Q** opens Kitty and **Super + R** opens the launcher. Search for Ghostty there or run `ghostty` in Kitty.
 
-**NVIDIA:**
-- linux-cachyos-bore-lto-nvidia-open
-- nvidia-utils
-- nvidia-settings
+## Included
 
-## After Installation
+- Hyprland, Hyprlauncher, XWayland and the Hyprland desktop portal
+- PipeWire with ALSA and PulseAudio support, plus WirePlumber
+- NVIDIA open kernel modules, NVIDIA utilities, settings and EGL Wayland
+- Vim, Git, Kitty, Ghostty and `base-devel`
+- GRUB, NetworkManager, Linux firmware and CPU-specific Intel or AMD microcode
+- `Asia/Baghdad` timezone, `en_US.UTF-8` locale and US console keymap
 
-The system will be ready to boot. You'll need to install a desktop environment or window manager separately (Hyprland, KDE, GNOME, etc.).
-
-For NVIDIA optimization, check out my other repo:
-https://github.com/haider-IQZ/Arch-Nvidia-Optimization
-
-## Why This Exists
-
-I got tired of doing manual Arch installs 130 times for testing. This automates my exact setup.
-
-## License
-
-Do whatever you want with it. No warranty, no support, no guarantees.
-
----
-
-**Again: This is a personal script. It might break your system. You've been warned!** 🚀
+Use at your own risk. No warranty.
