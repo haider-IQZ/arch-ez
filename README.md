@@ -24,6 +24,8 @@ curl -fO https://haider-iqz.github.io/arch-ez/i && bash i
 
 Enter your username, password and hostname (Enter for `arch`). Pick a disk by number. Confirm with `y` to erase it, or press Enter to cancel.
 
+If an older installer failed mounting `/mnt` **after formatting but before `pacstrap`**, download the current script and use `bash i --resume /dev/vda` (replace `/dev/vda` with your target disk). This skips partitioning and formatting. Don't use it on an existing installation.
+
 ## First boot
 
 Remove the ISO and boot from the installed disk. **Ly** starts on TTY1. Select **Hyprland** (not the UWSM entry) and sign in with your new account. Ly remembers your selection. Use `sudo` for administration; direct root login is locked.

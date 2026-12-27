@@ -17,43 +17,58 @@ machine=${machine:-arch}
     exit 1
 }
 
-# Pick a whole disk by number.
-mapfile -t disks < <(lsblk -dnpo NAME,SIZE,MODEL,SERIAL -Q 'TYPE=="disk" && !RO && NAME !~ "zram"')
-PS3='Disk number: '
-select choice in "${disks[@]}"; do
-    [[ -n $choice ]] || continue
-    disk=${choice%% *}
-    break
-done
+if [[ ${1:-} == --resume ]]; then
+    # Only resume after formatting, before pacstrap. Never repartition here.
+    disk=${2:?Usage: bash i --resume /dev/vda}
+else
+    mapfile -t disks < <(lsblk -dnpo NAME,SIZE,MODEL,SERIAL -Q 'TYPE=="disk" && !RO && NAME !~ "zram"')
+    PS3='Disk number: '
+    select choice in "${disks[@]}"; do
+        [[ -n $choice ]] || continue
+        disk=${choice%% *}
+        break
+    done
 
-read -rp "Erase ALL data on $disk and install Arch? [y/N] " confirm
-[[ ${confirm,,} =~ ^y(es)?$ ]] || exit 0
+    read -rp "Erase ALL data on $disk and install Arch? [y/N] " confirm
+    [[ ${confirm,,} =~ ^y(es)?$ ]] || exit 0
+    if ! lsblk -nrpo TYPE,MOUNTPOINTS "$disk" | awk 'NF != 1 || $1 !~ /^(disk|part)$/ {exit 1}' || mountpoint -q /mnt; then
+        echo "$disk or /mnt is in use. Nothing erased."
+        exit 1
+    fi
 
-# Don't touch a busy disk or an existing installation mount.
-if ! lsblk -nrpo TYPE,MOUNTPOINTS "$disk" | awk 'NF != 1 || $1 !~ /^(disk|part)$/ {exit 1}' || mountpoint -q /mnt; then
-    echo "$disk or /mnt is in use. Nothing erased."
-    exit 1
-fi
-
-# 4 GiB EFI, 4 GiB swap, everything else XFS.
-sfdisk --lock=yes --wipe always --wipe-partitions always "$disk" <<'GPT'
+    # 4 GiB EFI, 4 GiB swap, everything else XFS.
+    sfdisk --lock=yes --wipe always --wipe-partitions always "$disk" <<'GPT'
 label: gpt
 size=4GiB, type=U, name="EFI"
 size=4GiB, type=S, name="swap"
 type=L, name="root"
 GPT
-udevadm settle
+    udevadm settle
+fi
 
 prefix=$disk
 [[ $disk != *[0-9] ]] || prefix+=p
 efi=${prefix}1
 swap=${prefix}2
 root=${prefix}3
-mkfs.fat -F 32 "$efi"
-mkswap "$swap"
-mkfs.xfs -f "$root"
-mount "$root" /mnt
-mount --mkdir -o umask=0077 "$efi" /mnt/boot
+if [[ ${1:-} != --resume ]]; then
+    mkfs.fat -F 32 "$efi"
+    mkswap "$swap"
+    mkfs.xfs -f "$root"
+    udevadm settle
+fi
+
+# Don't rely on filesystem autodetection immediately after mkfs.
+if mountpoint -q /mnt; then
+    findmnt -rn -M /mnt -S "$root" -t xfs >/dev/null || { echo '/mnt is in use.'; exit 1; }
+else
+    mount -t xfs "$root" /mnt
+fi
+if [[ ${1:-} == --resume ]] && [[ -e /mnt/etc || $(blkid -p -s TYPE -o value "$swap") != swap ]]; then
+    echo 'Expected a freshly formatted arch-ez disk. Stopping before pacstrap.'
+    exit 1
+fi
+mount --mkdir -t vfat -o umask=0077 "$efi" /mnt/boot
 
 # Install Arch and the desktop.
 ucode=()
