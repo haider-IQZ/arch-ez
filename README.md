@@ -28,13 +28,11 @@ Enter a username, password and hostname. Check the disk model, serial number and
 
 ## First boot
 
-Remove the ISO, boot from the installed disk, and sign in at the text console as your new user. Use `sudo` for administration; direct root login is locked. Run:
+Remove the ISO and boot from the installed disk. **Ly** starts on TTY1. Select **Hyprland** (not the UWSM entry) and sign in with your new account. Ly remembers your selection. Use `sudo` for administration; direct root login is locked.
 
-```bash
-start-hyprland
-```
+With Hyprland's default bindings, **Super + Q** opens Kitty and **Super + R** opens the launcher. Search for Ghostty there or run `ghostty` in Kitty.
 
-There is no graphical login manager. With Hyprland's default bindings, **Super + Q** opens Kitty and **Super + R** opens the launcher. Search for Ghostty there or run `ghostty` in Kitty.
+If Ly doesn't appear, press **Ctrl + Alt + F2**, log in and check `journalctl -b -u ly@tty1.service`. You can also start Hyprland from that console with `start-hyprland`.
 
 ## Included
 

@@ -12,7 +12,7 @@ packages=(
     grub efibootmgr sudo networkmanager vim git
     nvidia-open nvidia-utils nvidia-settings egl-wayland
     pipewire pipewire-audio pipewire-alsa pipewire-pulse wireplumber alsa-utils
-    hyprland hyprlauncher xdg-desktop-portal-hyprland xorg-xwayland
+    ly hyprland hyprlauncher xdg-desktop-portal-hyprland xorg-xwayland
     kitty ghostty ttf-dejavu
 )
 
@@ -96,6 +96,9 @@ visudo -c
 passwd -l root
 sed -i 's/^#\?ParallelDownloads.*/ParallelDownloads = 10/' /etc/pacman.conf
 systemctl enable NetworkManager.service
+# Give Ly the first console; leave the other TTYs available for recovery.
+systemctl enable ly@tty1.service
+systemctl disable getty@tty1.service
 systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service
 
 # The EFI system partition contains the kernel, initramfs and GRUB.
@@ -156,7 +159,7 @@ main() {
     configure_system
 
     umount /mnt/boot /mnt
-    echo "Installation complete. After reboot, log in as $username and run start-hyprland."
+    echo "Installation complete. After reboot, select Hyprland in Ly and log in as $username."
     read -rp 'Reboot now? [y/N] ' reboot_choice
     if [[ $reboot_choice =~ ^[Yy]$ ]]; then
         reboot
