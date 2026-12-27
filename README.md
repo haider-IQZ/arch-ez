@@ -16,13 +16,15 @@ My personal Arch Linux installer for a UEFI PC with an NVIDIA GPU. It uses the s
 
 Boot a current **x86_64 Arch Linux ISO in UEFI mode** with Secure Boot disabled. You'll need internet access, a disk of at least 20 GiB, and an NVIDIA GPU supported by `nvidia-open` (Turing or newer).
 
-From the ISO's root shell:
+From the ISO's root shell, download the installer, review it with `less` (press `q` to quit), then run it:
 
 ```bash
-curl -fLO https://raw.githubusercontent.com/haider-IQZ/arch-ez/main/install.sh
-less install.sh
-bash install.sh
+curl -fO https://haider-iqz.github.io/arch-ez/i
+less i
+bash i
 ```
+
+The `O` in `-fO` is a capital letter. GitHub Pages generates `i` from [install.sh](https://github.com/haider-IQZ/arch-ez/blob/main/install.sh) on each push to `main`.
 
 Enter a username, password and hostname. Check the disk model, serial number and size before entering the **whole device path** (e.g. `/dev/nvme0n1`, not `/dev/nvme0n1p1`). The installer refuses disks with mounted partitions or active swap and stops if `/mnt` is in use. It asks you to type `ERASE` followed by the exact disk path before partitioning.
 
